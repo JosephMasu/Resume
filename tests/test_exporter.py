@@ -121,3 +121,20 @@ def test_flat_skills_fallback(tmp_path):
 def test_letter_signature_not_all_caps(exported):
     pdf = next(f for f in exported.files if "Cover_Letter" in f.name and f.suffix == ".pdf")
     assert "Sincerely,\nMasu Muhindo Joseph" in pdf_text(pdf)
+
+
+def test_letter_matches_cv_style(exported):
+    cv = next(f for f in exported.files if f.name.endswith("Resume_Acme_Fintech_Ltd.pdf"))
+    letter = next(f for f in exported.files if f.name.endswith("Cover_Letter_Acme_Fintech_Ltd.pdf"))
+
+    def styles(path):
+        with pymupdf.open(path) as d:
+            return {(s["font"], round(s["size"], 1), s["color"])
+                    for b in d[0].get_text("dict")["blocks"]
+                    for line in b.get("lines", []) for s in line["spans"] if s["text"].strip()}
+
+    assert styles(letter) <= styles(cv)  # same fonts, sizes and colors as the CV
+    assert "APPLICATION FOR SENIOR AI ENGINEER" in pdf_text(letter)
+    with pymupdf.open(letter) as d:
+        assert d[0].get_drawings(), "subject heading should have a rule like CV headings"
+    assert "APPLICATION FOR SENIOR AI ENGINEER" in docx_text(letter.with_suffix(".docx"))
