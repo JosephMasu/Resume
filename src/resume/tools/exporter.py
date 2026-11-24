@@ -298,11 +298,13 @@ def write_letter_docx(layout: LetterLayout, path: Path) -> None:
         p.paragraph_format.space_before = Pt(space_before)
         return p
 
-    para(layout.date, space_before=24)
+    if layout.subject:
+        h = para(layout.subject.upper(), bold=True)
+        h.paragraph_format.keep_with_next = True
+        _rule_below(h)
+    para(layout.date)
     if layout.recipient:
         para("\n".join(layout.recipient))
-    if layout.subject:
-        para(layout.subject, bold=True)
     para(layout.salutation)
     for text in layout.paragraphs:
         para(text).alignment = 3
@@ -325,7 +327,6 @@ ul { margin: 0; padding-left: 14pt; }
 li { margin: 0; }
 a { color: #0563C1; text-decoration: underline; }
 .gap { margin-top: 12pt; }
-.gap-lg { margin-top: 24pt; }
 """
 
 
@@ -382,11 +383,11 @@ def write_resume_pdf(layout: ResumeLayout, path: Path) -> int:
 
 def write_letter_pdf(layout: LetterLayout, path: Path) -> int:
     parts = _header_html(layout.name, layout.contact)
-    parts.append(f'<p class="gap-lg">{_e(layout.date)}</p>')
+    if layout.subject:
+        parts.append(f"<h2>{_e(layout.subject.upper())}</h2>")
+    parts.append(f'<p class="gap">{_e(layout.date)}</p>')
     if layout.recipient:
         parts.append(f'<p class="gap">{_e(chr(10).join(layout.recipient))}</p>')
-    if layout.subject:
-        parts.append(f'<p class="gap"><b>{_e(layout.subject)}</b></p>')
     parts.append(f'<p class="gap">{_e(layout.salutation)}</p>')
     parts += [f'<p class="gap justify">{_e(p)}</p>' for p in layout.paragraphs]
     parts.append(f'<p class="gap">{_e(layout.sign_off)}</p>')
