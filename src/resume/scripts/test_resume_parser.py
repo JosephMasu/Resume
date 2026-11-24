@@ -8,7 +8,7 @@ MASU MUHINDO JOSEPH
 Kampala, Uganda
 Email: masu@example.com
 Phone: +256 700 000000
-GitHub: https://github.com/JosephMasu
+GitHub: https://github.com/example-candidate
 
 PROFESSIONAL SUMMARY
 Software Engineer and AI Engineer with over 6 years of experience

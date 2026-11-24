@@ -66,7 +66,7 @@ SAMPLE_CANDIDATE = CandidateProfile(
         "systems. Experienced in Python, JavaScript, TypeScript, React, "
         "Node.js, and machine learning."
     ),
-    links=[Link(label="GitHub", url="https://github.com/JosephMasu")],
+    links=[Link(label="GitHub", url="https://github.com/example-candidate")],
     skills=[
         "Python", "Java", "JavaScript", "TypeScript", "React", "Next.js",
         "Node.js", "Django", "Spring Boot", "PostgreSQL", "LangChain",

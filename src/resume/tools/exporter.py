@@ -1,10 +1,11 @@
 """Export the tailored resume and cover letter as DOCX and PDF.
 
-The layout follows the candidate's own CV style:
+Every name, contact detail and link comes from the user's own CV (via the
+parser and tailor); nothing personal is hard-coded here. Layout:
 
-    JOSEPH MUHINDO MASU                       (centered, bold)
-    Kampala, Uganda | email                   (centered)
-    +256... | LinkedIn | GitHub | Blog        (centered, clickable)
+    FULL NAME                                 (centered, bold)
+    Location | email                          (centered)
+    Phone | <user's own links>                (centered, clickable)
                   SUMMARY                     (centered heading)
     TECHNICAL SKILLS ________________________ (heading + rule)
     Category: skill, skill, ...
@@ -162,12 +163,15 @@ def build_letter_layout(
     letter: CoverLetter, resume: TailoredResume, today: date | None = None
 ) -> LetterLayout:
     name = resume.full_name or "Candidate"
-    if name.isupper():  # "JOSEPH MASU" -> "Joseph Masu" for the signature
+    if name.isupper():  # "JANE DOE" -> "Jane Doe" for the signature
         name = name.title()
     today = today or date.today()
-    sign_off = letter.sign_off.strip() or "Sincerely,"
-    if name.lower() not in sign_off.lower():
-        sign_off = f"{sign_off}\n{name}"
+    # Keep only the closing phrase ("Sincerely,") from the model; the name
+    # under it always comes from the user's own profile.
+    closing = next((line.strip() for line in letter.sign_off.splitlines() if line.strip()), "")
+    if not closing or name.lower() in closing.lower():
+        closing = "Sincerely,"
+    sign_off = f"{closing}\n{name}"
     subject = letter.subject or (
         f"Application for {letter.job_title}" if letter.job_title else ""
     )

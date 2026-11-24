@@ -59,10 +59,10 @@ def test_pdf_link_urls(tmp_path):
     page = doc.new_page()
     page.insert_text((50, 50), SAMPLE_RESUME[:600])
     page.insert_link({"kind": pymupdf.LINK_URI, "from": pymupdf.Rect(50, 40, 120, 54),
-                      "uri": "https://github.com/JosephMasu"})
+                      "uri": "https://github.com/example-candidate"})
     doc.save(f)
     text = load_document(f)
-    assert text.rstrip().endswith("https://github.com/JosephMasu")
+    assert text.rstrip().endswith("https://github.com/example-candidate")
     assert "\nLINKS\n" in text
 
 
@@ -79,4 +79,4 @@ def test_docx_hyperlinks(tmp_path):
     from resume.tools.exporter import export_documents
     out = export_documents(SAMPLE_TAILORED_RESUME, None, tmp_path, formats=("docx",))
     text = load_document(out.files[0])
-    assert "GitHub: https://github.com/JosephMasu" in text
+    assert "GitHub: https://github.com/example-candidate" in text
