@@ -1,9 +1,21 @@
 """Export the tailored resume and cover letter as DOCX and PDF.
 
-Layout is deliberately ATS-friendly (applicant tracking systems):
-single column, standard fonts, real text, no tables, images or text boxes.
-Both formats are rendered from the same section model, so DOCX and PDF
-always contain the same content.
+The layout follows the candidate's own CV style:
+
+    JOSEPH MUHINDO MASU                       (centered, bold)
+    Kampala, Uganda | email                   (centered)
+    +256... | LinkedIn | GitHub | Blog        (centered, clickable)
+                  SUMMARY                     (centered heading)
+    TECHNICAL SKILLS ________________________ (heading + rule)
+    Category: skill, skill, ...
+    EXPERIENCE ______________________________
+    Title | Company | Location | Dates        (title + company bold)
+      - bullet
+    EDUCATION _______________________________
+
+Times New Roman 12pt, US Letter, narrow margins. ATS-friendly: one column,
+real text, no tables, images or text boxes. DOCX and PDF are rendered from
+the same layout model, so they always carry the same content.
 """
 
 import html
@@ -14,35 +26,48 @@ from pathlib import Path
 
 import pymupdf
 from docx import Document
-from docx.enum.text import WD_TAB_ALIGNMENT
+from docx.opc.constants import RELATIONSHIP_TYPE
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Mm, Pt, RGBColor
+from docx.shared import Pt
 
 from resume.schemas.cover_letter import CoverLetter
 from resume.schemas.tailored_resume import TailoredResume
 
 FORMATS = ("docx", "pdf")
 MAX_RESUME_PAGES = 2
-FONT = "Calibri"
-ACCENT = RGBColor(0x1F, 0x3A, 0x5F)
-PAGE_WIDTH_MM, PAGE_HEIGHT_MM, MARGIN_MM = 210, 297, 18  # A4
+
+DOCX_FONT = "Times New Roman"
+PDF_FONT = "Times"  # MuPDF's built-in Times clone: identical on every machine
+FONT_PT = 12
+MARGIN_PT = 26  # ~0.36 in
+LINK_COLOR = "0563C1"
 
 
-# ------------------------------------------------------------ section model
+# ------------------------------------------------------------ layout model
+
+@dataclass
+class Run:
+    text: str
+    bold: bool = False
+    url: str = ""
+
+
+Line = list[Run]
+
 
 @dataclass
 class Entry:
-    title: str
-    subtitle: str = ""
-    dates: str = ""
+    header: Line
     bullets: list[str] = field(default_factory=list)
 
 
 @dataclass
 class Section:
     heading: str
+    centered: bool = False  # centered heading without a rule (SUMMARY)
     paragraph: str = ""
+    groups: list[tuple[str, str]] = field(default_factory=list)  # (category, skills)
     entries: list[Entry] = field(default_factory=list)
     bullets: list[str] = field(default_factory=list)
 
@@ -50,44 +75,61 @@ class Section:
 @dataclass
 class ResumeLayout:
     name: str
-    contact: str
-    title: str
+    contact: list[Line]
     sections: list[Section]
 
 
-def _join(*parts: str, sep: str = " | ") -> str:
-    return sep.join(p.strip() for p in parts if p and p.strip())
+def _pipe(runs: list[Run]) -> Line:
+    """Join non-empty runs with ' | ' separators."""
+    out: Line = []
+    for run in (r for r in runs if r.text.strip()):
+        if out:
+            out.append(Run(" | "))
+        out.append(run)
+    return out
 
 
 def _dates(start: str, end: str) -> str:
-    return _join(start, end, sep=" \u2013 ")
+    return " \u2013 ".join(p.strip() for p in (start, end) if p and p.strip())
+
+
+def _contact_lines(r: TailoredResume) -> list[Line]:
+    line1 = _pipe([Run(r.location), Run(r.email)])
+    line2 = _pipe([Run(r.phone)] + [Run(link.label or link.url, url=link.url) for link in r.links])
+    return [line for line in (line1, line2) if line]
 
 
 def build_resume_layout(r: TailoredResume) -> ResumeLayout:
     sections: list[Section] = []
     if r.professional_summary:
-        sections.append(Section("Professional Summary", paragraph=r.professional_summary))
-    if r.skills:
-        sections.append(Section("Skills", paragraph=", ".join(r.skills)))
+        sections.append(Section("Summary", centered=True, paragraph=r.professional_summary))
+
+    if r.skill_groups:
+        groups = [(g.category, ", ".join(g.skills)) for g in r.skill_groups if g.skills]
+        sections.append(Section("Technical Skills", groups=groups))
+    elif r.skills:
+        sections.append(Section("Technical Skills", paragraph=", ".join(r.skills)))
+
     if r.work_experience:
         sections.append(Section("Experience", entries=[
             Entry(
-                title=_join(w.position, w.company, sep=" \u2013 "),
-                subtitle=w.location,
-                dates=_dates(w.start_date, w.end_date),
+                header=_pipe([
+                    Run(w.position, bold=True), Run(w.company, bold=True),
+                    Run(w.location), Run(_dates(w.start_date, w.end_date)),
+                ]),
                 # Achievements first: they are the strongest evidence.
                 bullets=w.achievements + w.responsibilities,
             )
             for w in r.work_experience
         ]))
+
     if r.education:
         sections.append(Section("Education", entries=[
-            Entry(
-                title=_join(e.qualification, e.institution, sep=" \u2013 "),
-                subtitle=_join(e.field_of_study if e.field_of_study not in (e.qualification or "") else "",
-                               e.location, e.grade),
-                dates=_dates(e.start_date, e.graduation_date),
-            )
+            Entry(header=_pipe([
+                Run(e.qualification, bold=True), Run(e.institution, bold=True),
+                Run(e.field_of_study if e.field_of_study.lower() not in e.qualification.lower() else ""),
+                Run(e.location), Run(_dates(e.start_date, e.graduation_date)), Run(e.grade),
+            ]))
             for e in r.education
         ]))
     if r.certifications:
@@ -98,9 +140,8 @@ def build_resume_layout(r: TailoredResume) -> ResumeLayout:
         sections.append(Section("Languages", paragraph=", ".join(r.languages)))
 
     return ResumeLayout(
-        name=r.full_name or "Candidate",
-        contact=_join(r.email, r.phone, r.location),
-        title=r.professional_title,
+        name=(r.full_name or "Candidate").upper(),
+        contact=_contact_lines(r),
         sections=sections,
     )
 
@@ -108,7 +149,7 @@ def build_resume_layout(r: TailoredResume) -> ResumeLayout:
 @dataclass
 class LetterLayout:
     name: str
-    contact: str
+    contact: list[Line]
     date: str
     recipient: list[str]
     subject: str
@@ -121,6 +162,8 @@ def build_letter_layout(
     letter: CoverLetter, resume: TailoredResume, today: date | None = None
 ) -> LetterLayout:
     name = resume.full_name or "Candidate"
+    if name.isupper():  # "JOSEPH MASU" -> "Joseph Masu" for the signature
+        name = name.title()
     today = today or date.today()
     sign_off = letter.sign_off.strip() or "Sincerely,"
     if name.lower() not in sign_off.lower():
@@ -129,8 +172,8 @@ def build_letter_layout(
         f"Application for {letter.job_title}" if letter.job_title else ""
     )
     return LetterLayout(
-        name=name,
-        contact=_join(resume.email, resume.phone, resume.location),
+        name=name.upper(),
+        contact=_contact_lines(resume),
         date=f"{today.day} {today:%B %Y}",
         recipient=[p for p in (letter.recipient_name, letter.company_name) if p],
         subject=subject,
@@ -146,114 +189,143 @@ def build_letter_layout(
 def _new_docx() -> Document:
     doc = Document()
     sec = doc.sections[0]
-    sec.page_width, sec.page_height = Mm(PAGE_WIDTH_MM), Mm(PAGE_HEIGHT_MM)
+    sec.page_width, sec.page_height = Pt(612), Pt(792)  # US Letter
     for side in ("left_margin", "right_margin", "top_margin", "bottom_margin"):
-        setattr(sec, side, Mm(MARGIN_MM))
-    normal = doc.styles["Normal"]
-    normal.font.name, normal.font.size = FONT, Pt(10.5)
-    normal.element.rPr.rFonts.set(qn("w:eastAsia"), FONT)
-    normal.paragraph_format.space_after = Pt(2)
-    normal.paragraph_format.line_spacing = 1.08
+        setattr(sec, side, Pt(MARGIN_PT))
+    for style_name in ("Normal", "List Bullet"):
+        style = doc.styles[style_name]
+        style.font.name, style.font.size = DOCX_FONT, Pt(FONT_PT)
+        rpr = style.element.get_or_add_rPr()
+        rfonts = rpr.find(qn("w:rFonts"))
+        if rfonts is None:
+            rfonts = OxmlElement("w:rFonts")
+            rpr.append(rfonts)
+        for attr in ("w:ascii", "w:hAnsi", "w:eastAsia", "w:cs"):
+            rfonts.set(qn(attr), DOCX_FONT)
+        style.paragraph_format.space_before = Pt(0)
+        style.paragraph_format.space_after = Pt(0)
+        style.paragraph_format.line_spacing = 1.0
     return doc
 
 
-def _bottom_border(paragraph) -> None:
+def _hyperlink(paragraph, text: str, url: str, bold: bool = False) -> None:
+    r_id = paragraph.part.relate_to(url, RELATIONSHIP_TYPE.HYPERLINK, is_external=True)
+    link = OxmlElement("w:hyperlink")
+    link.set(qn("r:id"), r_id)
+    run = OxmlElement("w:r")
+    rpr = OxmlElement("w:rPr")
+    color = OxmlElement("w:color")
+    color.set(qn("w:val"), LINK_COLOR)
+    underline = OxmlElement("w:u")
+    underline.set(qn("w:val"), "single")
+    rpr.extend([color, underline])
+    if bold:
+        rpr.append(OxmlElement("w:b"))
+    t = OxmlElement("w:t")
+    t.text = text
+    t.set(qn("xml:space"), "preserve")
+    run.extend([rpr, t])
+    link.append(run)
+    paragraph._p.append(link)
+
+
+def _add_line(paragraph, line: Line) -> None:
+    for run in line:
+        if run.url:
+            _hyperlink(paragraph, run.text, run.url, run.bold)
+        else:
+            paragraph.add_run(run.text).bold = run.bold
+
+
+def _rule_below(paragraph) -> None:
     pbdr = OxmlElement("w:pBdr")
     bottom = OxmlElement("w:bottom")
-    for k, v in {"w:val": "single", "w:sz": "6", "w:space": "1", "w:color": "1F3A5F"}.items():
+    for k, v in {"w:val": "single", "w:sz": "8", "w:space": "1", "w:color": "000000"}.items():
         bottom.set(qn(k), v)
     pbdr.append(bottom)
     paragraph._p.get_or_add_pPr().append(pbdr)
 
 
-def _text_width(doc):
-    sec = doc.sections[0]
-    return sec.page_width - sec.left_margin - sec.right_margin
+def _docx_header(doc, name: str, contact: list[Line]) -> None:
+    p = doc.add_paragraph()
+    p.alignment = 1  # center
+    p.add_run(name).bold = True
+    for line in contact:
+        p = doc.add_paragraph()
+        p.alignment = 1
+        _add_line(p, line)
 
 
 def write_resume_docx(layout: ResumeLayout, path: Path) -> None:
     doc = _new_docx()
-    p = doc.add_paragraph()
-    run = p.add_run(layout.name)
-    run.bold, run.font.size, run.font.color.rgb = True, Pt(20), ACCENT
-    p.paragraph_format.space_after = Pt(0)
-    if layout.title:
-        p = doc.add_paragraph()
-        run = p.add_run(layout.title)
-        run.font.size = Pt(12)
-        p.paragraph_format.space_after = Pt(0)
-    doc.add_paragraph(layout.contact)
+    _docx_header(doc, layout.name, layout.contact)
 
     for section in layout.sections:
         h = doc.add_paragraph()
-        run = h.add_run(section.heading.upper())
-        run.bold, run.font.size, run.font.color.rgb = True, Pt(11), ACCENT
-        h.paragraph_format.space_before = Pt(10)
-        h.paragraph_format.space_after = Pt(4)
-        _bottom_border(h)
+        h.add_run(section.heading.upper()).bold = True
+        h.paragraph_format.space_before = Pt(12)
+        h.paragraph_format.keep_with_next = True
+        if section.centered:
+            h.alignment = 1
+        else:
+            _rule_below(h)
 
         if section.paragraph:
-            doc.add_paragraph(section.paragraph)
+            p = doc.add_paragraph(section.paragraph)
+            p.alignment = 3  # justify, like the original
+        for category, skills in section.groups:
+            p = doc.add_paragraph()
+            p.add_run(f"{category}: ").bold = True
+            p.add_run(skills)
         for b in section.bullets:
             doc.add_paragraph(b, style="List Bullet")
         for e in section.entries:
             p = doc.add_paragraph()
-            p.paragraph_format.space_before = Pt(4)
-            p.paragraph_format.space_after = Pt(0)
-            p.paragraph_format.keep_with_next = True
-            p.paragraph_format.tab_stops.add_tab_stop(_text_width(doc), WD_TAB_ALIGNMENT.RIGHT)
-            p.add_run(e.title).bold = True
-            if e.dates:
-                p.add_run("\t" + e.dates)
-            if e.subtitle:
-                sub = doc.add_paragraph()
-                sub.add_run(e.subtitle).italic = True
-                sub.paragraph_format.keep_with_next = bool(e.bullets)
+            p.paragraph_format.keep_with_next = bool(e.bullets)
+            _add_line(p, e.header)
             for b in e.bullets:
-                bp = doc.add_paragraph(b, style="List Bullet")
-                bp.paragraph_format.space_after = Pt(1)
+                doc.add_paragraph(b, style="List Bullet")
     doc.save(path)
 
 
 def write_letter_docx(layout: LetterLayout, path: Path) -> None:
     doc = _new_docx()
-    doc.styles["Normal"].font.size = Pt(11)
-    doc.styles["Normal"].paragraph_format.space_after = Pt(8)
-    p = doc.add_paragraph()
-    run = p.add_run(layout.name)
-    run.bold, run.font.size, run.font.color.rgb = True, Pt(16), ACCENT
-    p.paragraph_format.space_after = Pt(0)
-    _bottom_border(doc.add_paragraph(layout.contact))
-    doc.add_paragraph(layout.date)
+    _docx_header(doc, layout.name, layout.contact)
+
+    def para(text: str = "", bold: bool = False, space_before: int = 12):
+        p = doc.add_paragraph()
+        p.add_run(text).bold = bold
+        p.paragraph_format.space_before = Pt(space_before)
+        return p
+
+    para(layout.date, space_before=24)
     if layout.recipient:
-        doc.add_paragraph("\n".join(layout.recipient))
+        para("\n".join(layout.recipient))
     if layout.subject:
-        doc.add_paragraph().add_run(layout.subject).bold = True
-    doc.add_paragraph(layout.salutation)
-    for para in layout.paragraphs:
-        doc.add_paragraph(para)
-    doc.add_paragraph(layout.sign_off)
+        para(layout.subject, bold=True)
+    para(layout.salutation)
+    for text in layout.paragraphs:
+        para(text).alignment = 3
+    para(layout.sign_off)
     doc.save(path)
 
 
 # -------------------------------------------------------------------- PDF
 
 CSS = """
-* { font-family: sans-serif; font-size: 10pt; line-height: 1.3; color: #222; }
-p { margin: 0 0 3pt 0; }
-.name { font-size: 19pt; font-weight: bold; color: #1F3A5F; margin: 0; }
-.title { font-size: 11.5pt; margin: 0; }
-.contact { margin: 0 0 4pt 0; }
-h2 { font-size: 10.5pt; font-weight: bold; color: #1F3A5F; margin: 9pt 0 3pt 0;
-      border-bottom: 1px solid #1F3A5F; }
-.entry { font-weight: bold; margin: 5pt 0 0 0; }
-.dates { font-weight: normal; color: #555; }
-.sub { font-style: italic; margin: 0; }
-ul { margin: 1pt 0 0 0; padding-left: 13pt; }
-li { margin: 0 0 1pt 0; }
-.letter p { font-size: 10.5pt; margin: 0 0 9pt 0; }
-.letter p.name { font-size: 16pt; margin: 0; }
-.letter p.contact { margin: 0; }
+body { margin: 0; padding: 0; }
+* { font-family: Times; font-size: 12pt; line-height: 1.15; color: #000; }
+p { margin: 0; }
+.center { text-align: center; }
+.justify { text-align: justify; }
+h2 { font-size: 12pt; font-weight: bold; margin: 12pt 0 1pt 0;
+     border-bottom: 1px solid #000; }
+h2.center { border-bottom: none; text-align: center; }
+ul { margin: 0; padding-left: 14pt; }
+li { margin: 0; }
+a { color: #0563C1; text-decoration: underline; }
+.gap { margin-top: 12pt; }
+.gap-lg { margin-top: 24pt; }
 """
 
 
@@ -261,58 +333,63 @@ def _e(text: str) -> str:
     return html.escape(text or "").replace("\n", "<br/>")
 
 
+def _line_html(line: Line) -> str:
+    out = []
+    for run in line:
+        text = _e(run.text)
+        if run.bold:
+            text = f"<b>{text}</b>"
+        if run.url:
+            text = f'<a href="{html.escape(run.url, quote=True)}">{text}</a>'
+        out.append(text)
+    return "".join(out)
+
+
+def _header_html(name: str, contact: list[Line]) -> list[str]:
+    parts = [f'<p class="center"><b>{_e(name)}</b></p>']
+    parts += [f'<p class="center">{_line_html(line)}</p>' for line in contact]
+    return parts
+
+
 def _render_pdf(body: str, path: Path) -> int:
     story = pymupdf.Story(html=body, user_css=CSS)
-    page = pymupdf.paper_rect("a4")
-    margin = MARGIN_MM / 25.4 * 72
-    where = page + (margin, margin, -margin, -margin)
-    writer = pymupdf.DocumentWriter(str(path))
-    pages, more = 0, True
-    while more:
-        device = writer.begin_page(page)
-        more, _ = story.place(where)
-        story.draw(device)
-        writer.end_page()
-        pages += 1
-    writer.close()
+    page = pymupdf.paper_rect("letter")
+    where = page + (MARGIN_PT, MARGIN_PT, -MARGIN_PT, -MARGIN_PT)
+    doc = story.write_with_links(lambda n, filled: (page, where, None))
+    pages = doc.page_count
+    doc.save(str(path), garbage=3, deflate=True)
+    doc.close()
     return pages
 
 
 def write_resume_pdf(layout: ResumeLayout, path: Path) -> int:
-    parts = [f'<p class="name">{_e(layout.name)}</p>']
-    if layout.title:
-        parts.append(f'<p class="title">{_e(layout.title)}</p>')
-    parts.append(f'<p class="contact">{_e(layout.contact)}</p>')
+    parts = _header_html(layout.name, layout.contact)
     for s in layout.sections:
-        parts.append(f"<h2>{_e(s.heading.upper())}</h2>")
+        cls = ' class="center"' if s.centered else ""
+        parts.append(f"<h2{cls}>{_e(s.heading.upper())}</h2>")
         if s.paragraph:
-            parts.append(f"<p>{_e(s.paragraph)}</p>")
+            parts.append(f'<p class="justify">{_e(s.paragraph)}</p>')
+        for category, skills in s.groups:
+            parts.append(f"<p><b>{_e(category)}:</b> {_e(skills)}</p>")
         if s.bullets:
             parts.append("<ul>" + "".join(f"<li>{_e(b)}</li>" for b in s.bullets) + "</ul>")
         for e in s.entries:
-            dates = f' <span class="dates">| {_e(e.dates)}</span>' if e.dates else ""
-            parts.append(f'<p class="entry">{_e(e.title)}{dates}</p>')
-            if e.subtitle:
-                parts.append(f'<p class="sub">{_e(e.subtitle)}</p>')
+            parts.append(f"<p>{_line_html(e.header)}</p>")
             if e.bullets:
                 parts.append("<ul>" + "".join(f"<li>{_e(b)}</li>" for b in e.bullets) + "</ul>")
     return _render_pdf("".join(parts), path)
 
 
 def write_letter_pdf(layout: LetterLayout, path: Path) -> int:
-    parts = [
-        '<div class="letter">',
-        f'<p class="name">{_e(layout.name)}</p>',
-        f'<p class="contact">{_e(layout.contact)}</p><h2></h2>',
-        f"<p>{_e(layout.date)}</p>",
-    ]
+    parts = _header_html(layout.name, layout.contact)
+    parts.append(f'<p class="gap-lg">{_e(layout.date)}</p>')
     if layout.recipient:
-        parts.append(f"<p>{_e(chr(10).join(layout.recipient))}</p>")
+        parts.append(f'<p class="gap">{_e(chr(10).join(layout.recipient))}</p>')
     if layout.subject:
-        parts.append(f"<p><b>{_e(layout.subject)}</b></p>")
-    parts.append(f"<p>{_e(layout.salutation)}</p>")
-    parts += [f"<p>{_e(p)}</p>" for p in layout.paragraphs]
-    parts.append(f"<p>{_e(layout.sign_off)}</p></div>")
+        parts.append(f'<p class="gap"><b>{_e(layout.subject)}</b></p>')
+    parts.append(f'<p class="gap">{_e(layout.salutation)}</p>')
+    parts += [f'<p class="gap justify">{_e(p)}</p>' for p in layout.paragraphs]
+    parts.append(f'<p class="gap">{_e(layout.sign_off)}</p>')
     return _render_pdf("".join(parts), path)
 
 

@@ -54,6 +54,17 @@ TAILORING RULES:
 - Preserve factual distinctions between responsibilities
   and achievements.
 - Keep the candidate's identity and original history intact.
+- Copy links unchanged.
+
+SKILLS LAYOUT:
+
+- If the candidate has skill_groups, return skill_groups using the
+  candidate's own category names. You may reorder categories and the
+  skills inside them by relevance to the job, and drop skills that are
+  irrelevant, but never add skills, move a skill into a category that
+  implies different experience, or invent categories.
+- Also list the skills you kept in skills.
+- If the candidate has no skill_groups, leave skill_groups empty.
 
 The output must conform to the TailoredResume schema.
 """

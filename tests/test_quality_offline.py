@@ -123,3 +123,21 @@ def test_loose_matching_avoids_false_alarms():
         update={"keywords_incorporated": ["payments", "code review", "Python"]})
     r = quality.validate_tailored_resume(ok, SAMPLE_CANDIDATE, SAMPLE_JOB_ANALYSIS)
     assert not r.warnings, quality.format_reports({r.agent: r})
+
+
+def test_invented_link_and_grouped_skill():
+    from resume.schemas.candidate import Link, SkillGroup
+    bad = SAMPLE_CANDIDATE.model_copy(update={
+        "links": [Link(label="Portfolio", url="https://masu.dev")],
+        "skill_groups": [SkillGroup(category="Cloud", skills=["AWS"])],
+    })
+    msgs = " ".join(i.message for i in quality.validate_candidate(bad, SAMPLE_RESUME).errors)
+    assert "masu.dev" in msgs and "AWS" in msgs
+
+    bad_t = SAMPLE_TAILORED_RESUME.model_copy(update={
+        "links": [Link(label="Portfolio", url="https://masu.dev")],
+        "skill_groups": [SkillGroup(category="Cloud", skills=["AWS", "Kubernetes"])],
+    })
+    r = quality.validate_tailored_resume(bad_t, SAMPLE_CANDIDATE, SAMPLE_JOB_ANALYSIS)
+    msgs = " ".join(i.message for i in r.errors)
+    assert "links" in msgs and "AWS" in msgs and "Kubernetes" in msgs

@@ -133,6 +133,14 @@ def validate_candidate(
             if not _mentions(src, term):
                 r.error("hallucination", f"{group} {term!r} is not in the resume")
 
+    for group in candidate.skill_groups:
+        for term in group.skills:
+            if not _mentions(src, term):
+                r.error("hallucination", f"skill {term!r} ({group.category}) is not in the resume")
+    for link in candidate.links:
+        if link.url not in resume_text:
+            r.error("hallucination", f"link {link.url!r} is not in the resume")
+
     for job in candidate.work_experience:
         label = f"{job.position or '?'} @ {job.company or '?'}"
         for name, value in [
@@ -241,8 +249,14 @@ def validate_tailored_resume(
             if value and not _contains(cand_src, value):
                 r.error("hallucination", f"education {name} {value!r} is not in candidate profile")
 
-    # No invented skills / certifications.
-    for skill in tailored.skills:
+    if {link.url for link in tailored.links} - {link.url for link in candidate.links}:
+        r.error("hallucination", "Tailored resume contains links not in the candidate profile")
+    if candidate.links and not tailored.links:
+        r.warning("missing_info", "Candidate links were dropped from the tailored resume")
+
+    # No invented skills / certifications (flat list and grouped).
+    grouped = [s for g in tailored.skill_groups for s in g.skills]
+    for skill in dict.fromkeys(tailored.skills + grouped):
         if skill.lower() not in owned and not _mentions(cand_src, skill):
             r.error("hallucination", f"Skill {skill!r} is not supported by the candidate profile")
     for cert in tailored.certifications:

@@ -51,3 +51,32 @@ def test_errors(tmp_path):
     doc.save(empty)
     with pytest.raises(DocumentError, match="scanned"):
         load_document(empty)
+
+
+def test_pdf_link_urls(tmp_path):
+    f = tmp_path / "cv.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((50, 50), SAMPLE_RESUME[:600])
+    page.insert_link({"kind": pymupdf.LINK_URI, "from": pymupdf.Rect(50, 40, 120, 54),
+                      "uri": "https://github.com/JosephMasu"})
+    doc.save(f)
+    text = load_document(f)
+    assert text.rstrip().endswith("https://github.com/JosephMasu")
+    assert "\nLINKS\n" in text
+
+
+def test_zero_width_chars_and_bullets(tmp_path):
+    f = tmp_path / "cv.txt"
+    f.write_text(SAMPLE_RESUME + "\n\u2022\u200bBuilt agents\n   centered line   \n")
+    text = load_document(f)
+    assert "\u200b" not in text
+    assert "- Built agents" in text and "\ncentered line" in text
+
+
+def test_docx_hyperlinks(tmp_path):
+    from resume.scripts.samples import SAMPLE_TAILORED_RESUME
+    from resume.tools.exporter import export_documents
+    out = export_documents(SAMPLE_TAILORED_RESUME, None, tmp_path, formats=("docx",))
+    text = load_document(out.files[0])
+    assert "GitHub: https://github.com/JosephMasu" in text

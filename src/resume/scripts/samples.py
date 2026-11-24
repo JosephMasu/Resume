@@ -10,7 +10,13 @@ from resume.schemas.application import (
     ApplicationFieldType,
     ApplicationPreparation,
 )
-from resume.schemas.candidate import CandidateProfile, Education, WorkExperience
+from resume.schemas.candidate import (
+    CandidateProfile,
+    Education,
+    Link,
+    SkillGroup,
+    WorkExperience,
+)
 from resume.schemas.cover_letter import CoverLetter
 from resume.schemas.job import JobAnalysis, JobRequirement
 from resume.schemas.tailored_resume import (
@@ -60,10 +66,21 @@ SAMPLE_CANDIDATE = CandidateProfile(
         "systems. Experienced in Python, JavaScript, TypeScript, React, "
         "Node.js, and machine learning."
     ),
+    links=[Link(label="GitHub", url="https://github.com/JosephMasu")],
     skills=[
         "Python", "Java", "JavaScript", "TypeScript", "React", "Next.js",
         "Node.js", "Django", "Spring Boot", "PostgreSQL", "LangChain",
         "LangGraph", "Machine Learning", "RAG", "LLM Agents",
+    ],
+    skill_groups=[
+        SkillGroup(category="Languages",
+                   skills=["Python", "Java", "JavaScript", "TypeScript"]),
+        SkillGroup(category="Frontend", skills=["React", "Next.js"]),
+        SkillGroup(category="Backend and Data",
+                   skills=["Node.js", "Django", "Spring Boot", "PostgreSQL"]),
+        SkillGroup(category="Applied AI",
+                   skills=["LangChain", "LangGraph", "Machine Learning", "RAG",
+                           "LLM Agents"]),
     ],
     work_experience=[
         WorkExperience(
@@ -179,7 +196,10 @@ SAMPLE_TAILORED_RESUME = TailoredResume(
         "including fintech payment infrastructure and LLM agents with "
         "LangChain and LangGraph."
     ),
+    links=SAMPLE_CANDIDATE.links,
     skills=SAMPLE_CANDIDATE.skills,
+    # Tailor puts the most relevant category first.
+    skill_groups=[SAMPLE_CANDIDATE.skill_groups[3], *SAMPLE_CANDIDATE.skill_groups[:3]],
     work_experience=[
         TailoredExperience(**w.model_dump())
         for w in SAMPLE_CANDIDATE.work_experience
