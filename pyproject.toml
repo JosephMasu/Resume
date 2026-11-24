@@ -27,3 +27,7 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+
+[tool.pytest.ini_options]
+# Only the offline tests. Scripts in src/resume/scripts call the real API.
+testpaths = ["tests"]
