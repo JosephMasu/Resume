@@ -18,6 +18,8 @@ def _parse_args(argv):
     run.add_argument("--job", required=True, help="Job description file (.pdf, .docx, .txt, .md)")
     run.add_argument("--fields", help="Optional JSON file with application form fields")
     run.add_argument("--out", default="output", help="Output folder (default: ./output)")
+    run.add_argument("--format", default="docx,pdf",
+                     help="Document formats to export: docx, pdf or docx,pdf (default)")
     return p.parse_args(argv)
 
 
@@ -26,6 +28,7 @@ async def _run(args) -> int:
     from resume.quality import format_reports
     from resume.schemas.application import ApplicationField
     from resume.tools.document_loader import DocumentError, load_document
+    from resume.tools.exporter import export_documents
 
     try:
         resume_text = load_document(args.cv)
@@ -64,9 +67,19 @@ async def _run(args) -> int:
     (out / "validation.json").write_text(json.dumps(
         {k: v.model_dump() for k, v in state["validation"].items()}, indent=2))
 
+    formats = tuple(f.strip() for f in args.format.split(",") if f.strip())
+    exported = export_documents(
+        state["tailored_resume"], state["cover_letter"], out,
+        formats=formats, draft=not state["passed"],
+    )
+
     print("\nQUALITY VALIDATION")
     print(format_reports(state["validation"]))
     print(f"\nSaved to {out.resolve()}/")
+    for f in exported.files:
+        print(f"  {f.name}")
+    for w in exported.warnings:
+        print(f"Warning: {w}")
     print("PASSED" if state["passed"] else "FAILED - review the errors above")
     return 0 if state["passed"] else 1
 

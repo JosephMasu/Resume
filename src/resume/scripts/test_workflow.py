@@ -15,6 +15,7 @@ from resume.config import PROJECT_ROOT
 from resume.graph.workflow import build_workflow
 from resume.quality import format_reports
 from resume.scripts.samples import SAMPLE_FIELDS, SAMPLE_JOB, SAMPLE_RESUME
+from resume.tools.exporter import export_documents
 
 
 async def main():
@@ -73,6 +74,13 @@ async def main():
         "validation": {k: v.model_dump() for k, v in state["validation"].items()},
         "passed": state["passed"],
     }, indent=2))
+
+    exported = export_documents(tailored, letter, out_dir, draft=not state["passed"])
+    print("\nEXPORTED DOCUMENTS")
+    for f in exported.files:
+        print(f"  {f}")
+    for w in exported.warnings:
+        print(f"  Warning: {w}")
 
     print(f"\nTotal time: {total:.1f}s")
     print(f"Full result saved to {out}")

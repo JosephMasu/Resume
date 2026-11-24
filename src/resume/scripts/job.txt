@@ -1,0 +1,46 @@
+JOB TITLE: Senior Full-Stack AI Engineer
+
+COMPANY: TechNova AI
+LOCATION: Remote
+EMPLOYMENT TYPE: Full-time
+
+ABOUT THE ROLE
+
+TechNova AI is looking for a Senior Full-Stack AI Engineer to design,
+develop, and maintain scalable software applications powered by
+artificial intelligence. The successful candidate will work across
+backend systems, frontend applications, and AI integrations.
+
+RESPONSIBILITIES
+
+- Design and develop scalable backend services using Python.
+- Build responsive frontend applications using React and TypeScript.
+- Develop AI-powered applications using Large Language Models (LLMs).
+- Implement Retrieval-Augmented Generation (RAG) pipelines.
+- Integrate external APIs and third-party services.
+- Design and maintain PostgreSQL databases.
+- Build and maintain REST APIs.
+- Collaborate with product managers, designers, and engineers.
+- Review code and maintain software engineering standards.
+- Troubleshoot, optimize, and improve application performance.
+
+REQUIRED QUALIFICATIONS
+
+- Bachelor's degree in Computer Science, Software Engineering,
+  Information Technology, or a related field.
+- At least 5 years of professional software development experience.
+- Strong programming experience with Python.
+- Professional experience with React and TypeScript.
+- Experience developing backend services and REST APIs.
+- Experience working with relational databases such as PostgreSQL.
+- Understanding of software architecture and system design.
+- Strong problem-solving and communication skills.
+
+PREFERRED QUALIFICATIONS
+
+- Experience with LangChain and LangGraph.
+- Experience building LLM-powered applications and AI agents.
+- Knowledge of vector databases and semantic search.
+- Experience with Docker and cloud infrastructure.
+- Familiarity with CI/CD pipelines and automated testing.
+
