@@ -114,3 +114,12 @@ def test_application_missing_and_invented_fields():
     r = quality.validate_application(bad, SAMPLE_FIELDS, SAMPLE_CANDIDATE)
     msgs = " ".join(i.message for i in r.errors)
     assert "phone" in msgs and "linkedin" in msgs
+
+
+def test_loose_matching_avoids_false_alarms():
+    # From the real run: "payments" / "code review" are supported by
+    # "payment infrastructure" / "Reviewed code".
+    ok = SAMPLE_TAILORED_RESUME.model_copy(
+        update={"keywords_incorporated": ["payments", "code review", "Python"]})
+    r = quality.validate_tailored_resume(ok, SAMPLE_CANDIDATE, SAMPLE_JOB_ANALYSIS)
+    assert not r.warnings, quality.format_reports({r.agent: r})
