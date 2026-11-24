@@ -2,6 +2,7 @@
 from pydantic import Field
 
 from resume.schemas.base import StructuredModel
+from resume.schemas.candidate import Link, SkillGroup
 
 
 class TailoredExperience(StructuredModel):
@@ -34,8 +35,10 @@ class TailoredResume(StructuredModel):
 
     professional_title: str = ""
     professional_summary: str = ""
+    links: list[Link] = Field(default_factory=list)
 
     skills: list[str] = Field(default_factory=list)
+    skill_groups: list[SkillGroup] = Field(default_factory=list)
     work_experience: list[TailoredExperience] = Field(
         default_factory=list
     )

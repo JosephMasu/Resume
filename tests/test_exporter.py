@@ -90,3 +90,34 @@ def test_long_resume_warns(tmp_path):
 def test_no_cover_letter(tmp_path):
     result = export_documents(SAMPLE_TAILORED_RESUME, None, tmp_path, formats=("docx",))
     assert [f.name for f in result.files] == ["Masu_Muhindo_Joseph_Resume.docx"]
+
+
+def test_matches_cv_layout(exported):
+    pdf = next(f for f in exported.files if f.name.endswith("Resume_Acme_Fintech_Ltd.pdf"))
+    with pymupdf.open(pdf) as d:
+        assert d[0].rect.width == 612 and d[0].rect.height == 792  # US Letter
+        fonts = {f[3] for f in d[0].get_fonts()}
+        assert any("Nimbus Roman" in f for f in fonts)  # Times
+        uris = [link["uri"] for link in d[0].get_links()]
+    assert uris == ["https://github.com/JosephMasu"]
+    text = pdf_text(pdf)
+    assert "Applied AI: LangChain" in text  # grouped skills
+    assert "Software Engineer & Co-Founder | Shwary | Remote | September 2025 – Present" in text
+    assert text.index("SUMMARY") < text.index("TECHNICAL SKILLS") < text.index("EXPERIENCE") < text.index("EDUCATION")
+
+    docx_path = pdf.with_suffix(".docx")
+    d = docx.Document(str(docx_path))
+    targets = [r.target_ref for r in d.part.rels.values() if r.is_external]
+    assert targets == ["https://github.com/JosephMasu"]
+    assert d.styles["Normal"].font.name == "Times New Roman"
+
+
+def test_flat_skills_fallback(tmp_path):
+    flat = SAMPLE_TAILORED_RESUME.model_copy(update={"skill_groups": []})
+    result = export_documents(flat, None, tmp_path, formats=("pdf",))
+    assert "Python, Java, JavaScript" in pdf_text(result.files[0])
+
+
+def test_letter_signature_not_all_caps(exported):
+    pdf = next(f for f in exported.files if "Cover_Letter" in f.name and f.suffix == ".pdf")
+    assert "Sincerely,\nMasu Muhindo Joseph" in pdf_text(pdf)

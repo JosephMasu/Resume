@@ -25,6 +25,13 @@ RULES:
 9. Do not assess the candidate's suitability for a job.
 10. Do not assume that a skill is present merely because
     it is commonly associated with a job title.
+11. Extract profile links (LinkedIn, GitHub, portfolio, blog...) into
+    links, with the label shown in the resume and the full URL. URLs
+    behind clickable text are listed in a LINKS section at the end.
+12. If the resume groups skills under category headings, copy each
+    category name and its skills, in order, into skill_groups. Also list
+    every skill in skills. If skills are not grouped, leave
+    skill_groups empty.
 
 Your output must conform to the supplied CandidateProfile schema.
 """

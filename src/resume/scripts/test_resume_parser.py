@@ -8,6 +8,7 @@ MASU MUHINDO JOSEPH
 Kampala, Uganda
 Email: masu@example.com
 Phone: +256 700 000000
+GitHub: https://github.com/JosephMasu
 
 PROFESSIONAL SUMMARY
 Software Engineer and AI Engineer with over 6 years of experience
@@ -51,9 +52,10 @@ CGPA: 4.38/5.00
 
 TECHNICAL SKILLS
 
-Python, Java, JavaScript, TypeScript, React, Next.js,
-Node.js, Django, Spring Boot, PostgreSQL, LangChain,
-LangGraph, Machine Learning, RAG, LLM Agents.
+Languages: Python, Java, JavaScript, TypeScript
+Frontend: React, Next.js
+Backend and Data: Node.js, Django, Spring Boot, PostgreSQL
+Applied AI: LangChain, LangGraph, Machine Learning, RAG, LLM Agents
 
 LANGUAGES
 
