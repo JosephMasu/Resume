@@ -4,7 +4,12 @@ Each single-agent test uses these so it makes exactly ONE API call,
 instead of re-running the earlier agents to build its inputs.
 """
 
-from resume.schemas.application import ApplicationField, ApplicationFieldType
+from resume.schemas.application import (
+    ApplicationAnswer,
+    ApplicationField,
+    ApplicationFieldType,
+    ApplicationPreparation,
+)
 from resume.schemas.candidate import CandidateProfile, Education, WorkExperience
 from resume.schemas.cover_letter import CoverLetter
 from resume.schemas.job import JobAnalysis, JobRequirement
@@ -227,3 +232,32 @@ SAMPLE_FIELDS = [
                      label="Are you authorized to work in Kenya?",
                      field_type=ApplicationFieldType.BOOLEAN, required=True),
 ]
+
+# A correct Application Assistant output for SAMPLE_FIELDS.
+SAMPLE_APPLICATION = ApplicationPreparation(
+    company_name="Acme Fintech Ltd",
+    job_title="Senior AI Engineer",
+    answers=[
+        ApplicationAnswer(field_id="full_name", answer="MASU MUHINDO JOSEPH",
+                          confidence=1.0, source="candidate.full_name"),
+        ApplicationAnswer(field_id="email", answer="masu@example.com",
+                          confidence=1.0, source="candidate.email"),
+        ApplicationAnswer(field_id="phone", answer="+256 700 000000",
+                          confidence=1.0, source="candidate.phone"),
+        ApplicationAnswer(field_id="years_python", answer=None,
+                          requires_user_input=True,
+                          explanation="Exact years of Python are not stated."),
+        ApplicationAnswer(field_id="why_us",
+                          answer="My payments work at Shwary aligns with "
+                                 "Acme's East African payments platform.",
+                          confidence=0.5, source="work_experience"),
+        ApplicationAnswer(field_id="salary", answer=None,
+                          requires_user_input=True,
+                          explanation="Salary expectations not provided."),
+        ApplicationAnswer(field_id="work_auth", answer=None,
+                          requires_user_input=True,
+                          explanation="Work authorization not provided."),
+    ],
+    unanswered_fields=["years_python", "salary", "work_auth"],
+    ready_for_review=True,
+)

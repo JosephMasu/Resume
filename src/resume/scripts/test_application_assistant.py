@@ -39,7 +39,8 @@ async def main():
 
     by_id = {a.field_id: a for a in prep.answers}
     assert by_id["email"].answer == SAMPLE_CANDIDATE.email, "Wrong email"
-    assert by_id["years_python"].answer in ("0-2", "3-5", "5+"), (
+    years = by_id["years_python"]
+    assert years.requires_user_input or years.answer in ("0-2", "3-5", "5+"), (
         "Select answer is not one of the options"
     )
     # Not in the resume: must not be invented.
