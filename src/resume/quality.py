@@ -50,6 +50,27 @@ def _contains(haystack_norm: str, term: str) -> bool:
     return not term_norm or f" {term_norm} " in haystack_norm
 
 
+def _stem(token: str) -> str:
+    for suffix, min_len in (("ing", 6), ("ed", 5), ("s", 4)):
+        if token.endswith(suffix) and len(token) >= min_len and not token.endswith("ss"):
+            return token[: -len(suffix)]
+    return token
+
+
+def _tokens(text_norm: str) -> set[str]:
+    return {_stem(t) for t in text_norm.split()}
+
+
+def _mentions(haystack_norm: str, term: str) -> bool:
+    """Looser than _contains: exact phrase, OR every word of the term appears
+    somewhere (ignoring order and plural/-ed/-ing endings).
+    "code review" matches "Reviewed code"; "payments" matches "payment"."""
+    if _contains(haystack_norm, term):
+        return True
+    words = _tokens(_norm(term))
+    return bool(words) and words <= _tokens(haystack_norm)
+
+
 def _digits(text: str) -> str:
     return re.sub(r"\D", "", text or "")
 
@@ -109,7 +130,7 @@ def validate_candidate(
         ("language", candidate.languages),
     ]:
         for term in terms:
-            if not _contains(src, term):
+            if not _mentions(src, term):
                 r.error("hallucination", f"{group} {term!r} is not in the resume")
 
     for job in candidate.work_experience:
@@ -123,7 +144,7 @@ def validate_candidate(
             if value and not _contains(src, value):
                 r.error("hallucination", f"{label}: {name} {value!r} is not in the resume")
         for tech in job.technologies:
-            if not _contains(src, tech):
+            if not _mentions(src, tech):
                 r.error("hallucination", f"{label}: technology {tech!r} is not in the resume")
         if not job.company or not job.position:
             r.warning("missing_info", f"Work entry missing company or position: {label}")
@@ -167,8 +188,8 @@ def validate_job(job: JobAnalysis, job_description: str) -> ValidationReport:
         ("preferred skill", job.preferred_skills),
     ]:
         for term in terms:
-            if not _contains(src, term):
-                r.warning("hallucination", f"{group} {term!r} not found verbatim in the job description")
+            if not _mentions(src, term):
+                r.warning("hallucination", f"{group} {term!r} not found in the job description")
 
     both = {s.lower() for s in job.required_skills} & {s.lower() for s in job.preferred_skills}
     if both:
@@ -222,13 +243,13 @@ def validate_tailored_resume(
 
     # No invented skills / certifications.
     for skill in tailored.skills:
-        if skill.lower() not in owned and not _contains(cand_src, skill):
+        if skill.lower() not in owned and not _mentions(cand_src, skill):
             r.error("hallucination", f"Skill {skill!r} is not supported by the candidate profile")
     for cert in tailored.certifications:
         if cert.lower() not in {c.lower() for c in candidate.certifications}:
             r.error("hallucination", f"Certification {cert!r} is not in the candidate profile")
     for kw in tailored.keywords_incorporated:
-        if kw.lower() not in owned and not _contains(cand_src, kw):
+        if kw.lower() not in owned and not _mentions(cand_src, kw):
             r.warning("hallucination", f"Keyword {kw!r} claimed but not supported by the candidate profile")
 
     # No invented metrics: every number must come from the candidate profile.
@@ -243,7 +264,7 @@ def validate_tailored_resume(
     if not tailored.professional_summary:
         r.warning("missing_info", "No professional summary")
     if job.required_skills and not tailored.missing_requirements:
-        lacking = [s for s in job.required_skills if s.lower() not in owned and not _contains(cand_src, s)]
+        lacking = [s for s in job.required_skills if s.lower() not in owned and not _mentions(cand_src, s)]
         if lacking:
             r.warning("missing_info", f"Candidate lacks {lacking} but missing_requirements is empty")
     return r.report
@@ -264,7 +285,7 @@ def validate_cover_letter(
     for name in ("full_text", "opening_paragraph", "closing_paragraph"):
         if not getattr(letter, name).strip():
             r.error("structure", f"{name} is empty")
-    if letter.opening_paragraph and not _contains(letter_src, letter.opening_paragraph[:60]):
+    if letter.opening_paragraph and not _mentions(letter_src, letter.opening_paragraph):
         r.warning("structure", "full_text does not contain the opening paragraph")
 
     if letter.recipient_name and not _contains(_norm(job_description), letter.recipient_name):
@@ -272,7 +293,7 @@ def validate_cover_letter(
 
     # Job skills the candidate lacks should not be claimed.
     for skill in job.required_skills + job.preferred_skills:
-        if not _contains(cand_src, skill) and _contains(letter_src, skill):
+        if not _mentions(cand_src, skill) and _contains(letter_src, skill):
             r.warning("hallucination", f"Letter mentions {skill!r}, which the candidate profile does not show - check it isn't claimed")
 
     allowed = _numbers(_text_of(candidate, job, job_description))

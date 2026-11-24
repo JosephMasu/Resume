@@ -157,4 +157,10 @@ async def prepare_application(
         ),
     ])
 
+    # The model sometimes flags a field as needing input but forgets to list
+    # it in unanswered_fields. Derive the list from the answers instead.
+    pending = [a.field_id for a in result.answers if a.requires_user_input]
+    result.unanswered_fields = pending + [
+        f for f in result.unanswered_fields if f not in pending
+    ]
     return result
