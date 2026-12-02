@@ -349,10 +349,12 @@ def validate_application(
         ans = a.answer
         label = f"{field.field_id} ({field.label})"
 
-        if SENSITIVE_LABEL.search(field.label) and ans not in (None, "", []):
-            r.error("hallucination", f"{label}: sensitive answer {ans!r} given without candidate data")
-        if SENSITIVE_LABEL.search(field.label) and not a.requires_user_input:
-            r.error("consistency", f"{label}: sensitive field must require user input")
+        from_user = a.source == "user"  # answered by the candidate in review
+        if SENSITIVE_LABEL.search(field.label) and not from_user:
+            if ans not in (None, "", []):
+                r.error("hallucination", f"{label}: sensitive answer {ans!r} given without candidate data")
+            if not a.requires_user_input:
+                r.error("consistency", f"{label}: sensitive field must require user input")
 
         if ans is not None:
             t = field.field_type
@@ -363,9 +365,9 @@ def validate_application(
                     r.error("structure", f"{label}: {ans!r} is not a subset of {field.options}")
             if t == ApplicationFieldType.BOOLEAN and not isinstance(ans, bool):
                 r.error("structure", f"{label}: expected true/false, got {ans!r}")
-            if t == ApplicationFieldType.EMAIL and str(ans).lower() != (candidate.email or "").lower():
+            if t == ApplicationFieldType.EMAIL and not from_user and str(ans).lower() != (candidate.email or "").lower():
                 r.error("factual_change", f"{label}: {ans!r} is not the candidate's email")
-            if t == ApplicationFieldType.PHONE and _digits(str(ans)) != _digits(candidate.phone):
+            if t == ApplicationFieldType.PHONE and not from_user and _digits(str(ans)) != _digits(candidate.phone):
                 r.error("factual_change", f"{label}: {ans!r} is not the candidate's phone")
             if field.field_id in ("name", "full_name") or field.label.lower() in ("name", "full name"):
                 if str(ans).lower() != (candidate.full_name or "").lower():
