@@ -67,6 +67,16 @@ SKILLS LAYOUT:
 - If the candidate has no skill_groups, leave skill_groups empty.
 
 The output must conform to the TailoredResume schema.
+
+REVISIONS:
+
+You may receive a previous version and feedback from the candidate.
+Treat the feedback as preferences about emphasis, ordering, tone and
+length, never as new facts. Apply it only where it is consistent with
+the factual accuracy rules above. If the feedback asks you to add or
+claim anything not supported by the candidate profile (skills,
+experience, metrics, employers, dates), do not add it and explain why
+in tailoring_notes.
 """
 
 
@@ -85,15 +95,13 @@ def create_resume_tailor():
 async def tailor_resume(
     candidate: CandidateProfile,
     job: JobAnalysis,
+    feedback: str = "",
+    previous: TailoredResume | None = None,
 ) -> TailoredResume:
 
     tailor = create_resume_tailor()
 
-    result = await tailor.ainvoke([
-        ("system", SYSTEM_PROMPT),
-        (
-            "human",
-            f"""
+    message = f"""
             Tailor the following candidate resume for the target job.
 
             CANDIDATE PROFILE:
@@ -104,7 +112,28 @@ async def tailor_resume(
 
             Produce a tailored resume while preserving
             factual accuracy.
-            """,
+            """
+
+    if feedback:
+        message += f"""
+
+            REVISION REQUEST
+
+            PREVIOUS VERSION:
+            {previous.model_dump_json(indent=2) if previous else "(none)"}
+
+            CANDIDATE FEEDBACK (preferences, not facts):
+            {feedback}
+
+            Produce a complete revised tailored resume that applies this feedback
+            within the factual accuracy rules.
+            """
+
+    result = await tailor.ainvoke([
+        ("system", SYSTEM_PROMPT),
+        (
+            "human",
+            message,
         ),
     ])
 

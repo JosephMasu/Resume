@@ -11,7 +11,15 @@ it produces; LangGraph merges those updates into the state.
 | write_cover_letter    | candidate, job, job_description                  | cover_letter               |
 | prepare_application   | candidate, job, tailored_resume, cover_letter,   | application                |
 |                       | application_fields                               |                            |
-| quality_gate          | validation                                       | passed                     |
+| review_documents *    | tailored_resume, cover_letter, validation         | documents_approved /        |
+|                       |                                                  | pending_feedback / cancelled|
+| revise_documents *    | candidate, job, pending_feedback, previous docs  | tailored_resume,           |
+|                       |                                                  | cover_letter, review_round |
+| review_answers *      | application, application_fields                  | application (user answers) |
+| quality_gate          | validation, documents_approved, cancelled        | passed                     |
+
+* only in review mode (build_workflow(review=True)); these nodes pause the
+  run with interrupt() and resume with the user's reply.
 
 Every agent node also returns {"validation": {<agent>: ValidationReport}}.
 Because parse_resume/analyze_job (and tailor_resume/write_cover_letter) run
@@ -53,3 +61,9 @@ class WorkflowState(WorkflowInput, total=False):
     # quality
     validation: Annotated[dict[str, ValidationReport], merge_reports]
     passed: bool
+
+    # human review (only used when the workflow is built with review=True)
+    review_round: int            # revisions done so far
+    pending_feedback: dict[str, str]  # {"resume": "...", "cover_letter": "..."}
+    documents_approved: bool
+    cancelled: bool

@@ -59,6 +59,16 @@ OUTPUT:
 - Include information_gaps where relevant.
 - Ensure full_text contains the complete letter.
 - Return structured output matching the CoverLetter schema.
+
+REVISIONS:
+
+You may receive a previous version and feedback from the candidate.
+Treat the feedback as preferences about emphasis, ordering, tone and
+length, never as new facts. Apply it only where it is consistent with
+the factual accuracy rules above. If the feedback asks you to add or
+claim anything not supported by the candidate profile (skills,
+experience, metrics, employers, dates), do not add it and explain why
+in information_gaps.
 """
 
 
@@ -77,15 +87,13 @@ def create_cover_letter_agent():
 async def generate_cover_letter(
     candidate: CandidateProfile,
     job: JobAnalysis,
+    feedback: str = "",
+    previous: CoverLetter | None = None,
 ) -> CoverLetter:
 
     agent = create_cover_letter_agent()
 
-    result = await agent.ainvoke([
-        ("system", SYSTEM_PROMPT),
-        (
-            "human",
-            f"""
+    message = f"""
             Generate a personalized cover letter for this candidate.
 
             CANDIDATE PROFILE:
@@ -96,7 +104,28 @@ async def generate_cover_letter(
 
             Write a professional cover letter based exclusively
             on the information provided.
-            """,
+            """
+
+    if feedback:
+        message += f"""
+
+            REVISION REQUEST
+
+            PREVIOUS VERSION:
+            {previous.model_dump_json(indent=2) if previous else "(none)"}
+
+            CANDIDATE FEEDBACK (preferences, not facts):
+            {feedback}
+
+            Produce a complete revised cover letter that applies this feedback
+            within the factual accuracy rules.
+            """
+
+    result = await agent.ainvoke([
+        ("system", SYSTEM_PROMPT),
+        (
+            "human",
+            message,
         ),
     ])
 
